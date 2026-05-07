@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Capacity Planning Dashboard - Base de Datos</title>
+    <style>
+        :root {
+            --primary: #1a73e8;
+            --danger: #dc3545;
+            --warning: #f59e0b;
+            --success: #10b981;
+            --dark: #1f2937;
+            --light: #f8fafc;
+            --card-shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--light);
+            color: var(--dark);
+            line-height: 1.6;
+        }
+        .header {
+            background: linear-gradient(135deg, #1a73e8, #0d47a1);
+            color: white;
+            padding: 2rem;
+            text-align: center;
+        }
+        .header h1 { font-size: 2rem; margin-bottom: 0.5rem; }
+        .header p { opacity: 0.9; font-size: 1.1rem; }
+        .container { max-width: 1400px; margin: 0 auto; padding: 2rem; }
+        .section { margin-bottom: 3rem; }
+        .section h2 {
+            font-size: 1.5rem;
+            margin-bottom: 1rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 3px solid var(--primary);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        .kpi-card {
+            background: white;
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: var(--card-shadow);
+            border-left: 4px solid var(--primary);
+        }
+        .kpi-card.danger { border-left-color: var(--danger); }
+        .kpi-card.warning { border-left-color: var(--warning); }
+        .kpi-card.success { border-left-color: var(--success); }
+        .kpi-card h3 { font-size: 0.9rem; color: #6b7280; text-transform: uppercase; letter-spacing: 0.05em; }
+        .kpi-card .value { font-size: 2rem; font-weight: 700; margin: 0.5rem 0; }
+        .kpi-card .subtitle { font-size: 0.85rem; color: #6b7280; }
+        .table-container {
+            background: white;
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: var(--card-shadow);
+            overflow-x: auto;
+        }
+        table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+        th {
+            background: #f1f5f9;
+            padding: 0.75rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            color: #475569;
+            border-bottom: 2px solid #e2e8f0;
+        }
+        td { padding: 0.75rem 1rem; border-bottom: 1px solid #f1f5f9; }
+        tr:hover { background: #f8fafc; }
+        .badge {
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            display: inline-block;
+        }
+        .badge-critical { background: #fef2f2; color: #dc2626; }
+        .badge-high { background: #fff7ed; color: #ea580c; }
+        .badge-medium { background: #fefce8; color: #ca8a04; }
+        .badge-normal { background: #f0fdf4; color: #16a34a; }
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e5e7eb;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 0.25rem;
+        }
+        .progress-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.3s ease;
+        }
+        .chart-container {
+            background: white;
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: var(--card-shadow);
+            text-align: center;
+            margin-bottom: 1.5rem;
+        }
+        .chart-container img { max-width: 100%; height: auto; border-radius: 8px; }
+        .benefits-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1.5rem;
+        }
+        .benefit-card {
+            background: white;
+            border-radius: 12px;
+            padding: 2rem;
+            box-shadow: var(--card-shadow);
+            text-align: center;
+            border-top: 4px solid var(--success);
+        }
+        .benefit-card .icon { font-size: 3rem; margin-bottom: 1rem; }
+        .benefit-card .amount { font-size: 1.8rem; font-weight: 700; color: var(--success); }
+        .benefit-card .label { color: #6b7280; margin-top: 0.5rem; }
+        .total-benefit {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: white;
+            border-radius: 12px;
+            padding: 2.5rem;
+            text-align: center;
+            margin-top: 2rem;
+            box-shadow: var(--card-shadow);
+        }
+        .total-benefit .amount { font-size: 3rem; font-weight: 700; }
+        .total-benefit .label { font-size: 1.2rem; opacity: 0.9; }
+        .recommendations {
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-top: 1.5rem;
+        }
+        .recommendations h4 { color: var(--primary); margin-bottom: 0.75rem; }
+        .recommendations ul { padding-left: 1.5rem; }
+        .recommendations li { margin-bottom: 0.5rem; }
+        .timestamp {
+            text-align: center;
+            color: #9ca3af;
+            font-size: 0.85rem;
+            margin-top: 2rem;
+            padding-top: 1rem;
+            border-top: 1px solid #e5e7eb;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>&#128202; Capacity Planning Dashboard</h1>
+        <p>Iniciativa de Gestión Proactiva de Capacidad - Base de Datos Oracle</p>
+        <p style="font-size: 0.9rem; opacity: 0.7;">Generado: {{ generation_date }}</p>
+    </div>
+
+    <div class="container">
+        <!-- KPIs Resumen -->
+        <div class="section">
+            <h2>&#127919; Resumen Ejecutivo</h2>
+            <div class="kpi-grid">
+                <div class="kpi-card danger">
+                    <h3>Tablespaces Críticos</h3>
+                    <div class="value">{{ critical_count }}</div>
+                    <div class="subtitle">Uso > 90% - Acción inmediata requerida</div>
+                </div>
+                <div class="kpi-card warning">
+                    <h3>Espacio Total Monitorizado</h3>
+                    <div class="value">{{ total_space_gb }} GB</div>
+                    <div class="subtitle">{{ total_used_gb }} GB utilizados ({{ total_pct_used }}%)</div>
+                </div>
+                <div class="kpi-card success">
+                    <h3>Espacio Recuperable</h3>
+                    <div class="value">{{ total_reclaimable_gb }} GB</div>
+                    <div class="subtitle">Mediante purga de datos históricos</div>
+                </div>
+                <div class="kpi-card">
+                    <h3>Beneficio Anual Estimado</h3>
+                    <div class="value">${{ total_annual_benefit }}</div>
+                    <div class="subtitle">Ahorro por gestión proactiva</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sección 1: Histórico de Crecimiento -->
+        <div class="section">
+            <h2>&#128200; 1. Histórico de Crecimiento</h2>
+            <div class="chart-container">
+                <img src="charts/historical_growth.png" alt="Histórico de crecimiento">
+            </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Tablespace</th>
+                            <th>Crecimiento Total (12M)</th>
+                            <th>Crecimiento Mensual Promedio</th>
+                            <th>% Crecimiento</th>
+                            <th>Tendencia</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for _, row in growth_rates.iterrows() %}
+                        <tr>
+                            <td><strong>{{ row.tablespace_name }}</strong></td>
+                            <td>{{ row.total_growth_gb }} GB</td>
+                            <td>{{ row.avg_monthly_growth_gb }} GB/mes</td>
+                            <td>{{ row.growth_pct }}%</td>
+                            <td>{% if row.avg_monthly_growth_gb > 5 %}&#128308;{% elif row.avg_monthly_growth_gb > 2 %}&#128992;{% else %}&#128994;{% endif %} {{ "%.4f"|format(row.trend_slope) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Sección 2: Proyecciones -->
+        <div class="section">
+            <h2>&#128302; 2. Proyección de Crecimiento (3 y 6 Meses)</h2>
+            <div class="chart-container">
+                <img src="charts/growth_projection.png" alt="Proyección de crecimiento">
+            </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Tablespace</th>
+                            <th>Uso Actual</th>
+                            <th>Proyección 3M</th>
+                            <th>Proyección 6M</th>
+                            <th>% Uso a 6M</th>
+                            <th>Riesgo</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in projection_rows %}
+                        <tr>
+                            <td><strong>{{ row.tablespace_name }}</strong></td>
+                            <td>{{ row.current_used_gb }} GB</td>
+                            <td>{{ row.proj_3m_gb }} GB</td>
+                            <td>{{ row.proj_6m_gb }} GB (+{{ row.increment_6m_gb }} GB)</td>
+                            <td>
+                                {{ row.pct_6m }}%
+                                <div class="progress-bar">
+                                    <div class="progress-fill" style="width: {{ row.pct_6m }}%; background: {% if row.pct_6m >= 90 %}#dc2626{% elif row.pct_6m >= 80 %}#ea580c{% elif row.pct_6m >= 70 %}#ca8a04{% else %}#16a34a{% endif %};"></div>
+                                </div>
+                            </td>
+                            <td><span class="badge {% if row.risk_level == 'CRÍTICO' %}badge-critical{% elif row.risk_level == 'ALTO' %}badge-high{% elif row.risk_level == 'MEDIO' %}badge-medium{% else %}badge-normal{% endif %}">{{ row.risk_level }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Sección 3: Recomendaciones de Ampliación -->
+        <div class="section">
+            <h2>&#128296; 3. Propuesta de Ampliación de Tablespaces</h2>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Tablespace</th>
+                            <th>Tamaño Actual</th>
+                            <th>% Uso</th>
+                            <th>Meses para Llenado</th>
+                            <th>Ampliación Recomendada</th>
+                            <th>Nuevo Tamaño</th>
+                            <th>Costo Estimado</th>
+                            <th>Prioridad</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for _, row in expansion_recs.iterrows() %}
+                        <tr>
+                            <td><strong>{{ row.tablespace_name }}</strong></td>
+                            <td>{{ row.current_size_gb }} GB</td>
+                            <td>
+                                {{ row.pct_used }}%
+                                <div class="progress-bar">
+                                    <div class="progress-fill" style="width: {{ row.pct_used }}%; background: {% if row.pct_used >= 90 %}#dc2626{% elif row.pct_used >= 80 %}#ea580c{% else %}#ca8a04{% endif %};"></div>
+                                </div>
+                            </td>
+                            <td>{{ row.months_to_full }} meses</td>
+                            <td><strong>+{{ row.recommended_expansion_gb }} GB</strong></td>
+                            <td>{{ row.new_total_gb }} GB</td>
+                            <td>${{ "{:,.0f}".format(row.estimated_cost_usd) }}</td>
+                            <td><span class="badge {% if row.priority == 'INMEDIATA' %}badge-critical{% elif row.priority == 'ALTA' %}badge-high{% else %}badge-medium{% endif %}">{{ row.priority }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="recommendations">
+                <h4>&#128161; Recomendaciones de Implementación</h4>
+                <ul>
+                    <li><strong>Prioridad INMEDIATA:</strong> Ejecutar ampliación en las próximas 48 horas para tablespaces con &lt;1 mes de espacio restante.</li>
+                    <li><strong>Prioridad ALTA:</strong> Planificar ampliación dentro del sprint actual (2 semanas).</li>
+                    <li><strong>Autoextend:</strong> Verificar configuración de autoextend y maxsize en todos los tablespaces críticos.</li>
+                    <li><strong>Monitoreo:</strong> Configurar alertas cuando uso supere 85% para intervención temprana.</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Sección 4: Tablas Grandes y Purge -->
+        <div class="section">
+            <h2>&#128465; 4. Análisis de Tablas Grandes - Propuesta de Purge</h2>
+            <div class="chart-container">
+                <img src="charts/purge_analysis.png" alt="Análisis de purga">
+            </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Schema.Tabla</th>
+                            <th>Tablespace</th>
+                            <th>Tamaño</th>
+                            <th>Filas</th>
+                            <th>% Purgable</th>
+                            <th>Recuperable</th>
+                            <th>Estrategia</th>
+                            <th>Complejidad</th>
+                            <th>Prioridad</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for _, row in purge_candidates.iterrows() %}
+                        <tr>
+                            <td><strong>{{ row.owner }}.{{ row.table_name }}</strong></td>
+                            <td>{{ row.tablespace }}</td>
+                            <td>{{ row.size_gb }} GB</td>
+                            <td>{{ "{:,.0f}".format(row.num_rows) }}</td>
+                            <td>{{ row.purgeable_pct }}%</td>
+                            <td><strong>{{ row.reclaimable_gb }} GB</strong></td>
+                            <td>{{ row.strategy }}</td>
+                            <td>{{ row.complexity }}</td>
+                            <td><span class="badge {% if row.priority == 'ALTA' %}badge-critical{% elif row.priority == 'MEDIA' %}badge-medium{% else %}badge-normal{% endif %}">{{ row.priority }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="recommendations">
+                <h4>&#128161; Plan de Purge Recomendado</h4>
+                <ul>
+                    <li><strong>Fase 1 (Inmediata):</strong> DROP PARTITION en tablas particionadas con datos &gt; retención definida.</li>
+                    <li><strong>Fase 2 (Sprint 1):</strong> Implementar CTAS + EXCHANGE para tablas grandes no particionadas.</li>
+                    <li><strong>Fase 3 (Sprint 2):</strong> Configurar jobs de purga automática con DBMS_SCHEDULER.</li>
+                    <li><strong>Validación:</strong> Verificar dependencias FK y aplicación antes de cada purga.</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Sección 5: Dashboard de Beneficios -->
+        <div class="section">
+            <h2>&#128176; 5. Dashboard de Beneficios para la Empresa</h2>
+            <div class="benefits-grid">
+                <div class="benefit-card">
+                    <div class="icon">&#128190;</div>
+                    <div class="amount">${{ "{:,.0f}".format(benefits.storage_savings.annual_savings_usd) }}</div>
+                    <div class="label">Ahorro en Storage ({{ benefits.storage_savings.reclaimable_gb }} GB liberados)</div>
+                    <p style="font-size: 0.8rem; color: #9ca3af; margin-top: 0.5rem;">{{ benefits.storage_savings.description }}</p>
+                </div>
+                <div class="benefit-card">
+                    <div class="icon">&#9201;</div>
+                    <div class="amount">${{ "{:,.0f}".format(benefits.avoided_downtime.annual_savings_usd) }}</div>
+                    <div class="label">Prevención de Downtime ({{ benefits.avoided_downtime.incidents_prevented }} incidentes)</div>
+                    <p style="font-size: 0.8rem; color: #9ca3af; margin-top: 0.5rem;">{{ benefits.avoided_downtime.description }}</p>
+                </div>
+                <div class="benefit-card">
+                    <div class="icon">&#128640;</div>
+                    <div class="amount">{{ benefits.performance_improvement.backup_time_reduction_pct }}%</div>
+                    <div class="label">Reducción Tiempo de Backup</div>
+                    <p style="font-size: 0.8rem; color: #9ca3af; margin-top: 0.5rem;">{{ benefits.performance_improvement.description }}</p>
+                </div>
+                <div class="benefit-card">
+                    <div class="icon">&#128176;</div>
+                    <div class="amount">${{ "{:,.0f}".format(benefits.proactive_expansion.savings_vs_emergency_usd) }}</div>
+                    <div class="label">Ahorro vs. Expansión de Emergencia</div>
+                    <p style="font-size: 0.8rem; color: #9ca3af; margin-top: 0.5rem;">{{ benefits.proactive_expansion.description }}</p>
+                </div>
+            </div>
+
+            <div class="total-benefit">
+                <div class="label">Beneficio Total Anual Estimado</div>
+                <div class="amount">${{ "{:,.0f}".format(benefits.total_annual_benefit_usd) }}</div>
+                <p style="opacity: 0.8; margin-top: 0.5rem;">Retorno de inversión por implementación de Capacity Planning proactivo</p>
+            </div>
+
+            <div class="chart-container" style="margin-top: 1.5rem;">
+                <img src="charts/benefits_breakdown.png" alt="Desglose de beneficios">
+            </div>
+        </div>
+
+        <div class="timestamp">
+            <p>Dashboard generado automáticamente por el sistema de Capacity Planning</p>
+            <p>Próxima actualización programada: {{ next_update }}</p>
+        </div>
+    </div>
+</body>
+</html>
